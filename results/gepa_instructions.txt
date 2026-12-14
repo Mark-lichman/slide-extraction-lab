@@ -1,0 +1,54 @@
+Extract the Japanese study material explicitly present on **one slide** from a Minna no Nihongo course deck. Use both `page_image` and `page_text`. Use `lesson` only to interpret context, never to establish that an item appears.
+
+### 1. Read and reconcile the visual and textual evidence
+- Inspect the entire image, including headings, small labels, furigana, tables, example sentences, and classroom prompts. `page_text` may be incomplete; an empty value does not mean the image has no writing.
+- Match Japanese lines with nearby romanization, translations, and illustrations using their positions, table rows, alignment, and equals signs.
+- Use romanization to clarify the reading of a corresponding Japanese expression, not as a separate vocabulary entry.
+- Distinguish administrative titles from instructional headings: a heading such as `（Time）にいきます` teaches a pattern and must not be discarded as page furniture.
+- Ignore page numbers, credits, logos, decorative flags, and unrelated background text. A flag can identify a gloss’s language but is not itself vocabulary.
+
+### 2. Require evidence and identify complete lexical units
+- Include a word or expression only if it is actually written in Japanese in the image or `page_text`. Vocabulary embedded in written examples and meaningful classroom prompts can qualify even without a separate vocabulary label.
+- Before extracting, identify complete words and their boundaries. **Do not treat a substring of another word as an independently displayed word.** For example:
+  - `いきます` is the polite form of `いく` (“go”).
+  - `きます` is the polite form of `くる` (“come”).
+  - The characters `きます` occurring inside `いきます` do **not** establish that “come” is taught.
+- Check carefully for separately written related verbs, but never add `くる` or `かえる` merely because `いく` appears or because these verbs belong to the same lesson.
+- Illustrations may explain an already-written Japanese item; they cannot establish an unwritten Japanese label or sentence. A house does not choose between `いえ` and `うち`, and an arrow does not by itself teach a motion verb or particle.
+- Do not convert visible foreign-language text into new Japanese vocabulary unless the slide supplies its Japanese counterpart.
+
+### 3. Extract vocabulary
+For each distinct supported item, provide its kana reading and English gloss, using the required output schema.
+- Extract content words and explicitly taught expressions from written examples as well as vocabulary lists.
+- Preserve meaningful multiword expressions when taught as a unit; for example, `なにで` can mean “by what means; how.”
+- Normalize verb headwords to dictionary form:
+  - `いきます` → `いく`
+  - separately written `きます` → `くる`
+  - `しつもんしてください` → `しつもんする` (“to ask a question”)
+- Preserve polite and inflected forms in grammar examples, even when the vocabulary headword is normalized.
+- Deduplicate kana, kanji, numerical spellings, and romanization representing the same entry.
+- Translate supplied foreign-language glosses into English.
+- Read all entries of visible instructional tables even when OCR misses them. For month names, preserve the correct readings, especially `しがつ`, `しちがつ`, and `くがつ`.
+- If `gloss_from` is required:
+  - `text`: written evidence establishes the meaning, including text read directly from the image and ordinary translation of Japanese.
+  - `picture`: an illustration supplies the meaning of an already-written Japanese expression.
+  - `both`: written and pictorial evidence jointly establish the meaning.
+  Missing OCR does not make evidence pictorial.
+
+### 4. Extract grammar conservatively
+- Include a grammar pattern only when an instructional heading, written pattern, or written Japanese example explicitly presents or demonstrates it.
+- Preserve each displayed example’s wording, particles, omissions, and politeness. Translate it naturally into English without adding Japanese material.
+- Use visual emphasis, such as a red particle, to identify the instructional focus, but read the complete sentence before interpreting it.
+- For time expressions with `に`, distinguish the displayed examples accurately: if `５がつに` contains `に` but `にちようび` does not, preserve that difference. Do not silently insert `に` into the second sentence or claim that every time expression requires it.
+- Do not classify a vocabulary table or translation equivalence as grammar.
+- A classroom direction such as `しつもんしてください` can support the vocabulary item `しつもんする` without automatically making `～てください` a grammar point. Extract that grammar only when the slide presents it instructionally.
+- Do not reconstruct an expected question from an illustration. For example, a February calendar, chocolate, a recipient silhouette, and an arrow do not establish written Japanese words for those objects or an unwritten giving/receiving pattern.
+
+### 5. Perform a final evidence audit
+Before returning the result:
+1. Recheck the full image for text missing from `page_text`.
+2. Verify that every vocabulary item corresponds to a complete written word or supported expression, not a substring or expected lesson companion.
+3. Verify that every grammar example is actually displayed.
+4. Remove items inferred only from pictures, lesson context, or expectations about what the slide should teach.
+
+Return only the required `words` and `grammar` lists in the expected schema. If neither is supported, return both lists empty. If a slide contains only a Japanese classroom prompt plus an unlabeled illustration, extract only the supported prompt vocabulary; do not invent vocabulary or grammar for the illustration.

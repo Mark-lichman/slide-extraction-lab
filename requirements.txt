@@ -1,0 +1,4 @@
+dspy==3.4.0
+litellm==1.104.2
+pydantic==2.14.0
+pymupdf==1.27.2

@@ -49,6 +49,66 @@ The lab set out to answer five questions:
 4. Can a cheaper model do the job?
 5. What does each slide cost?
 
+## The model behind the pipeline
+
+> **Work in progress.** The model changes as real sources run through it. The open questions are listed at the end of this section.
+
+The extraction layer is designed in **OPM** (Object-Process Methodology, ISO 19450). OPM describes a system as **objects** (things that exist, such as a Vocab Item) and **processes** (things that consume objects and yield new ones, such as Mining). Each model has a diagram and matching plain-English sentences. The sentences are the specification.
+
+### The top level
+
+```mermaid
+flowchart LR
+  A[Source Document] --> B([Ingesting]) --> C([Normalizing]) --> D([Classifying]) --> E([Routing])
+  E --> F([Language Lesson Extracting])
+  E -.-> G([Habit Lesson Extracting])
+  E -.-> H([Article Extracting])
+  F --> I[Lesson Bundle: needs review] --> J([Reviewing]) --> K([Publishing]) --> L[Study items in the app]
+```
+
+Every arrow between two processes is a queue hop. Two stages share nothing but the object passed between them. So any stage can run on its own worker, be retried from its input, or wait in a queue for hours.
+
+### Inside Language Lesson Extracting
+
+| Stage | Kind | Consumes | Yields |
+| --- | --- | --- | --- |
+| Segmenting | code | Canonical Text | Sentence Units |
+| **Mining** | **AI** | **Sentence Units** | **Vocab Items, Grammar Points** |
+| Scoping | AI | Vocab Items, Grammar Points, Curriculum | Lesson Scope |
+| Drafting | AI | Lesson Scope, Sentence Units | Lesson Draft |
+| Item Generating | AI | Lesson Scope, Grammar Points | Practice Items |
+| Validating | code | Practice Items | Validation Result |
+| Evaluating | AI | Lesson Draft, Practice Items | Eval Report |
+| Assembling | code | everything above | Lesson Bundle |
+| Reviewing | person | Lesson Bundle | approved or rejected Bundle |
+
+This lab tests **Mining**.
+
+The first real sources changed the model. Of five sources, only one was prose. The rest were a picture of a table, a vector table, a scanned page and a spreadsheet. The model's single path from file to text lost what mattered in each. The model now splits Normalizing by the source's shape. Slides go further: their meaning lives in the image. So the lab folds Normalizing, Segmenting and Mining into one call that reads the slide image directly.
+
+### From the model to a prompt
+
+Each step below turns part of the model into code:
+
+1. **Each object becomes a typed schema.** Vocab Item becomes a Pydantic model (a typed data class) with fields for the reading, the part of speech and the meaning.
+2. **Each process is tagged as code, AI or person.** Only AI processes get a prompt. Validating stays plain code, because a rule a program can check needs no model.
+3. **Each AI process becomes a DSPy signature** (a declared set of typed inputs and outputs). The objects it consumes become input fields. The objects it yields become output fields.
+4. **Rules go into field descriptions.** For example, the `kana` field says "a verb in dictionary form, never ます form". The rule travels with the field it governs.
+5. **The process's purpose becomes the instruction text.** It is the signature's docstring.
+6. **DSPy assembles the prompt.** It combines the instruction text, the field names, the field descriptions and the output format into the message the model receives.
+7. **The instruction text is then tuned, and the contract stays fixed.** GEPA rewrote it automatically (version B). The judge's notes drove hand edits (A2, A3). The input and output types never changed. That is why every version can be scored on the same test.
+
+A guard test keeps the diagram, the sentences and the stage map in code in step. A stage added to one and missing from another fails the build.
+
+In this lab, the output types are a slide-shaped cut of the model's objects. A slide has no sentence units, so the sentence references are gone. A field records where each meaning came from (text, picture or both), because slides teach some words by picture alone.
+
+### Open questions in the model
+
+- Should a low evaluation score block a bundle, or only flag it for the reviewer?
+- At what evaluation score can a bundle skip human review?
+- Should vocabulary and grammar points live in their own collections, so the app can answer "which lessons teach this pattern"?
+- Japanese is graded by JLPT (N5 to N1), and its mapping to the European CEFR levels is contested. Which level scale does a grammar point carry?
+
 ## The core logic
 
 ### The extraction contract
